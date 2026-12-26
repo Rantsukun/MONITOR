@@ -1,0 +1,6 @@
+{
+  "name": "Outline Program of Works Studio",
+  "description": "Reusable engineering schedule tracker and AI-assisted generator built around the bordered Outline Program of Works format, with planned vs. actual overlay tracking, templates, offline browser storage, and PDF, Excel, CSV, JSON, and PNG exports.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

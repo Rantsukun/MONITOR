@@ -1,0 +1,255 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Global Hardened Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidOptionalId(id) {
+      return id is string && id.size() <= 128 && id.matches('^([a-zA-Z0-9_\\-]+)?$');
+    }
+
+    function isValidDateString(val) {
+      return val is string && val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidOptionalDateString(val) {
+      return val is string && val.size() <= 10 && val.matches('^(\\d{4}-\\d{2}-\\d{2})?$');
+    }
+
+    function isProjectOwnedByUser(projectId) {
+      return projectId == '' || (
+        exists(/databases/$(database)/documents/projects/$(projectId)) &&
+        get(/databases/$(database)/documents/projects/$(projectId)).data.ownerId == request.auth.uid
+      );
+    }
+
+    function isValidOptionalLine(val) {
+      return val is string && val.size() <= 80;
+    }
+
+    function isValidLinesList(val) {
+      return val is list &&
+        val.size() <= 30 &&
+        (val.size() == 0 || (val[0] is string && val[0].size() <= 80));
+    }
+
+    // --- Entity Validation Blueprints (No existing() or diff() inside helpers) ---
+    function isValidProject(data) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'code', 'location', 'status', 'notes', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'name', 'code', 'location', 'status', 'notes', 'lines', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.code is string && data.code.size() >= 1 && data.code.size() <= 32 &&
+        data.location is string && data.location.size() <= 160 &&
+        data.status in ['active', 'planned', 'completed'] &&
+        data.notes is string && data.notes.size() <= 500 &&
+        (!('lines' in data) || isValidLinesList(data.lines)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMachine(data) {
+      return data.keys().hasAll([
+          'ownerId', 'serialNumber', 'name', 'manufacturer', 'machineType',
+          'diameterMeters', 'currentProjectId', 'currentProjectName',
+          'receivedDate', 'transferDate', 'status', 'notes', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'serialNumber', 'name', 'manufacturer', 'machineType',
+          'diameterMeters', 'currentProjectId', 'currentProjectName', 'currentLine',
+          'previousProjectId', 'previousProjectName', 'previousLine', 'previousMoveDate',
+          'receivedDate', 'transferDate', 'status', 'notes', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        data.serialNumber is string && data.serialNumber.size() >= 1 && data.serialNumber.size() <= 64 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.manufacturer is string && data.manufacturer.size() <= 80 &&
+        data.machineType in ['EPB Shield', 'Slurry Shield', 'Hard Rock Gripper', 'Double Shield', 'Micro-TBM'] &&
+        data.diameterMeters is number && data.diameterMeters >= 0.2 && data.diameterMeters <= 25 &&
+        isValidOptionalId(data.currentProjectId) &&
+        data.currentProjectName is string && data.currentProjectName.size() <= 120 &&
+        (!('currentLine' in data) || isValidOptionalLine(data.currentLine)) &&
+        (!('previousProjectId' in data) || isValidOptionalId(data.previousProjectId)) &&
+        (!('previousProjectName' in data) || (data.previousProjectName is string && data.previousProjectName.size() <= 120)) &&
+        (!('previousLine' in data) || isValidOptionalLine(data.previousLine)) &&
+        (!('previousMoveDate' in data) || isValidOptionalDateString(data.previousMoveDate)) &&
+        isValidDateString(data.receivedDate) &&
+        isValidOptionalDateString(data.transferDate) &&
+        data.status in ['active', 'scheduled_transfer', 'transferred', 'maintenance', 'yard'] &&
+        data.notes is string && data.notes.size() <= 600 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTransfer(data, machineId) {
+      return data.keys().hasAll([
+          'ownerId', 'machineId', 'fromProjectId', 'fromProjectName',
+          'toProjectId', 'toProjectName', 'receivedDate', 'transferDate',
+          'notes', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'machineId', 'fromProjectId', 'fromProjectName',
+          'toProjectId', 'toProjectName', 'fromLine', 'toLine', 'receivedDate', 'transferDate',
+          'notes', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == request.auth.uid &&
+        isValidId(data.machineId) &&
+        data.machineId == machineId &&
+        isValidOptionalId(data.fromProjectId) &&
+        data.fromProjectName is string && data.fromProjectName.size() <= 120 &&
+        isValidOptionalId(data.toProjectId) &&
+        data.toProjectName is string && data.toProjectName.size() <= 120 &&
+        (!('fromLine' in data) || isValidOptionalLine(data.fromLine)) &&
+        (!('toLine' in data) || isValidOptionalLine(data.toLine)) &&
+        isValidDateString(data.receivedDate) &&
+        isValidDateString(data.transferDate) &&
+        data.notes is string && data.notes.size() <= 500 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // --- /projects/{projectId} ---
+    match /projects/{projectId} {
+      allow get: if isSignedIn() && isValidId(projectId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isVerified() &&
+        isValidId(projectId) &&
+        isValidProject(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() &&
+        isValidId(projectId) &&
+        isValidProject(incoming()) &&
+        existing().ownerId == request.auth.uid &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'code', 'location', 'status', 'notes', 'lines', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        );
+
+      allow delete: if isVerified() && isValidId(projectId) && existing().ownerId == request.auth.uid;
+    }
+
+    // --- /machines/{machineId} ---
+    match /machines/{machineId} {
+      allow get: if isSignedIn() && isValidId(machineId) && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isVerified() &&
+        isValidId(machineId) &&
+        isValidMachine(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        isProjectOwnedByUser(incoming().currentProjectId);
+
+      allow update: if isVerified() &&
+        isValidId(machineId) &&
+        isValidMachine(incoming()) &&
+        existing().ownerId == request.auth.uid &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'serialNumber', 'name', 'manufacturer', 'machineType', 'diameterMeters',
+            'currentProjectId', 'currentProjectName', 'currentLine',
+            'previousProjectId', 'previousProjectName', 'previousLine', 'previousMoveDate',
+            'receivedDate', 'transferDate',
+            'status', 'notes', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'currentProjectId', 'currentProjectName', 'currentLine',
+            'previousProjectId', 'previousProjectName', 'previousLine', 'previousMoveDate',
+            'receivedDate', 'transferDate',
+            'status', 'notes', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'receivedDate', 'transferDate', 'status', 'updatedAt'
+          ])
+        ) &&
+        isProjectOwnedByUser(incoming().currentProjectId);
+
+      allow delete: if isVerified() && isValidId(machineId) && existing().ownerId == request.auth.uid;
+
+      // --- /machines/{machineId}/transfers/{transferId} ---
+      match /transfers/{transferId} {
+        allow get: if isSignedIn() &&
+          isValidId(machineId) &&
+          isValidId(transferId) &&
+          existing().ownerId == request.auth.uid &&
+          get(/databases/$(database)/documents/machines/$(machineId)).data.ownerId == request.auth.uid;
+
+        allow list: if isSignedIn() &&
+          resource.data.ownerId == request.auth.uid &&
+          get(/databases/$(database)/documents/machines/$(machineId)).data.ownerId == request.auth.uid;
+
+        allow create: if isVerified() &&
+          isValidId(machineId) &&
+          isValidId(transferId) &&
+          isValidTransfer(incoming(), machineId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/machines/$(machineId)) &&
+          get(/databases/$(database)/documents/machines/$(machineId)).data.ownerId == request.auth.uid;
+
+        allow update: if isVerified() &&
+          isValidId(machineId) &&
+          isValidId(transferId) &&
+          isValidTransfer(incoming(), machineId) &&
+          existing().ownerId == request.auth.uid &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().machineId == existing().machineId &&
+          incoming().fromProjectId == existing().fromProjectId &&
+          incoming().fromProjectName == existing().fromProjectName &&
+          incoming().toProjectId == existing().toProjectId &&
+          incoming().toProjectName == existing().toProjectName &&
+          incoming().receivedDate == existing().receivedDate &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['transferDate', 'notes', 'updatedAt']) &&
+          get(/databases/$(database)/documents/machines/$(machineId)).data.ownerId == request.auth.uid;
+
+        allow delete: if isVerified() &&
+          isValidId(machineId) &&
+          isValidId(transferId) &&
+          existing().ownerId == request.auth.uid &&
+          get(/databases/$(database)/documents/machines/$(machineId)).data.ownerId == request.auth.uid;
+      }
+    }
+  }
+}

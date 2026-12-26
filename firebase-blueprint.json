@@ -1,0 +1,315 @@
+{
+  "entities": {
+    "Project": {
+      "title": "Project",
+      "description": "A civil engineering tunneling project that TBM machines are assigned to.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the user who owns this project record.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name of the tunneling project.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "code": {
+          "type": "string",
+          "description": "Short project reference code.",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "location": {
+          "type": "string",
+          "description": "City, shaft, or corridor location.",
+          "minLength": 0,
+          "maxLength": 160
+        },
+        "status": {
+          "type": "string",
+          "description": "Current lifecycle status of the project.",
+          "enum": ["active", "planned", "completed"]
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional engineering or schedule notes.",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "lines": {
+          "type": "array",
+          "description": "Optional list of tunnel lines/drives belonging to this project (max 30)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the project was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the project was last modified."
+        }
+      },
+      "required": ["ownerId", "name", "code", "location", "status", "notes", "createdAt", "updatedAt"]
+    },
+    "Machine": {
+      "title": "Machine",
+      "description": "A Tunnel Boring Machine (TBM) asset tracked across projects with received and transfer dates.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the user who owns this machine record.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "serialNumber": {
+          "type": "string",
+          "description": "Unique fleet or manufacturer serial number.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "name": {
+          "type": "string",
+          "description": "Machine name or model label.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "manufacturer": {
+          "type": "string",
+          "description": "Manufacturer name (e.g., Herrenknecht, Robbins, Kawasaki).",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "machineType": {
+          "type": "string",
+          "description": "TBM excavation category.",
+          "enum": ["EPB Shield", "Slurry Shield", "Hard Rock Gripper", "Double Shield", "Micro-TBM"]
+        },
+        "diameterMeters": {
+          "type": "number",
+          "description": "Excavation bore diameter in meters (0.2 to 25)."
+        },
+        "currentProjectId": {
+          "type": "string",
+          "description": "Assigned project document ID, or empty string when at central yard.",
+          "minLength": 0,
+          "maxLength": 128,
+          "pattern": "^([a-zA-Z0-9_\\-]+)?$"
+        },
+        "currentProjectName": {
+          "type": "string",
+          "description": "Denormalized name of the currently assigned project or yard.",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "currentLine": {
+          "type": "string",
+          "description": "Optional tunnel line or drive within the assigned project.",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "previousProjectId": {
+          "type": "string",
+          "description": "Previous project ID the machine came from, or empty string for yard/workshop.",
+          "minLength": 0,
+          "maxLength": 128,
+          "pattern": "^([a-zA-Z0-9_\\-]+)?$"
+        },
+        "previousProjectName": {
+          "type": "string",
+          "description": "Display name of the previous site, yard, or workshop the machine came from.",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "previousLine": {
+          "type": "string",
+          "description": "Optional previous tunnel line or drive the machine came from.",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "previousMoveDate": {
+          "type": "string",
+          "description": "Date the machine moved from its previous site/line/workshop (YYYY-MM-DD).",
+          "minLength": 0,
+          "maxLength": 10,
+          "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$"
+        },
+        "receivedDate": {
+          "type": "string",
+          "description": "Date the TBM was received on the current project or yard (YYYY-MM-DD).",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "transferDate": {
+          "type": "string",
+          "description": "Scheduled or actual transfer date (YYYY-MM-DD), or empty string if open-ended.",
+          "minLength": 0,
+          "maxLength": 10,
+          "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$"
+        },
+        "status": {
+          "type": "string",
+          "description": "Operational deployment status.",
+          "enum": ["active", "scheduled_transfer", "transferred", "maintenance", "yard"]
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional assignment or logistics notes.",
+          "minLength": 0,
+          "maxLength": 600
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the machine was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the machine was last modified."
+        }
+      },
+      "required": [
+        "ownerId",
+        "serialNumber",
+        "name",
+        "manufacturer",
+        "machineType",
+        "diameterMeters",
+        "currentProjectId",
+        "currentProjectName",
+        "receivedDate",
+        "transferDate",
+        "status",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TransferRecord": {
+      "title": "TransferRecord",
+      "description": "Immutable/auditable historical log entry for a TBM machine project transfer.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the user who owns this transfer record.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "machineId": {
+          "type": "string",
+          "description": "Parent machine document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fromProjectId": {
+          "type": "string",
+          "description": "Previous project ID or empty string if from yard.",
+          "minLength": 0,
+          "maxLength": 128,
+          "pattern": "^([a-zA-Z0-9_\\-]+)?$"
+        },
+        "fromProjectName": {
+          "type": "string",
+          "description": "Previous project display name.",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "toProjectId": {
+          "type": "string",
+          "description": "Destination project ID or empty string if to yard.",
+          "minLength": 0,
+          "maxLength": 128,
+          "pattern": "^([a-zA-Z0-9_\\-]+)?$"
+        },
+        "toProjectName": {
+          "type": "string",
+          "description": "Destination project display name.",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "fromLine": {
+          "type": "string",
+          "description": "Optional departing line/drive within the previous project.",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "toLine": {
+          "type": "string",
+          "description": "Optional destination line/drive within the new project.",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "receivedDate": {
+          "type": "string",
+          "description": "Date the machine was received on the departing project (YYYY-MM-DD).",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "transferDate": {
+          "type": "string",
+          "description": "Date the machine was transferred out (YYYY-MM-DD).",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional transfer logistics notes.",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the transfer record was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the transfer record was last modified."
+        }
+      },
+      "required": [
+        "ownerId",
+        "machineId",
+        "fromProjectId",
+        "fromProjectName",
+        "toProjectId",
+        "toProjectName",
+        "receivedDate",
+        "transferDate",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/Project" },
+      "description": "User-owned tunneling projects."
+    },
+    "/machines/{machineId}": {
+      "schema": { "$ref": "#/entities/Machine" },
+      "description": "User-owned TBM machines with active project assignment, received date, and transfer date."
+    },
+    "/machines/{machineId}/transfers/{transferId}": {
+      "schema": { "$ref": "#/entities/TransferRecord" },
+      "description": "Chronological transfer history subcollection belonging to a specific TBM machine."
+    }
+  }
+}

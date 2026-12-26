@@ -1,0 +1,6 @@
+{
+  "name": "TBM Fleet Ledger",
+  "description": "Track Tunnel Boring Machines across active and completed projects with received dates, transfer dates, and assignment history.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
